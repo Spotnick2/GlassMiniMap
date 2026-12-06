@@ -297,7 +297,7 @@ local function helpLines()
         "/gmm sun on/off - the day and night disc (" .. onoff(GMM.db.sun) .. ")",
         "/gmm options - open the options page",
         "/gmm failures - what failed to build or register",
-        "/gmm version - client build vs the measured one",
+        "/gmm version - the addon's version and the client build",
         "/gmm runes on/off/status - runic mode",
         "/gmm runes - open runic settings",
         "/gmm runes style etched/glowing",
@@ -352,8 +352,7 @@ local function slash(msg)
     elseif cmd == "failures" then
         failures()
     elseif cmd == "version" then
-        say("version " .. GMM.VersionText() .. ", client " .. API.ClientBuild()
-            .. ", measured on " .. GMM.MEASURED_ON_BUILD)
+        say("version " .. GMM.VersionText() .. ", client " .. API.ClientBuild())
     else
         for _, line in ipairs(helpLines()) do say(line) end
     end
@@ -397,11 +396,6 @@ boot:SetScript("OnEvent", function(_, event, arg1)
         start("theme", GMM.Theme.Refresh)
     elseif event == "PLAYER_ENTERING_WORLD" then
         GMM.Theme.Retry()
-        -- arg1 = isInitialLogin. The build warning asks the developer to re-measure.
-        if arg1 and GMM.IsDev() and API.ClientBuild() ~= GMM.MEASURED_ON_BUILD then
-            say("client build " .. API.ClientBuild() .. " differs from the one this addon was measured on ("
-                .. GMM.MEASURED_ON_BUILD .. "). Things may misbehave until it is re-checked.")
-        end
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD" }, "boot")

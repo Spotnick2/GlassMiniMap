@@ -42,8 +42,6 @@ WoW.templates.UIRadioButtonTemplate = function(w) w.text = label(w, "GameFontNor
 --------------------------------------------------------------------------------
 
 function Methods.GetNumPoints(w) return #w._points end
--- WowTestKit #78: the core has no GetSize.
-function Methods.GetSize(w) return w._width, w._height end
 function Methods.SetScale(w, s) w._scale = s end
 function Methods.GetScale(w) return w._scale or 1 end
 function Methods.SetClampedToScreen(w, v) w._clamped = v and true or false end

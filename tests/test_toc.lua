@@ -27,7 +27,6 @@ for _, f in ipairs(tocFiles()) do
 end
 
 local GMM = loadAddon()
-eq(GMM.MEASURED_ON_BUILD, "1.60.1.70374", "MEASURED_ON_BUILD")
 
 -- Every texture the library names ships with it; ours are in Media/.
 local root = libGlassRoot()
@@ -62,13 +61,12 @@ eq(GMM.Glass.MEDIA, "Interface\\AddOns\\GlassMiniMap\\Libs\\LibGlass-1.0\\Media\
 eq(GMM.MEDIA, "Interface\\AddOns\\GlassMiniMap\\Media\\", "our Media folder")
 check(GMM.Glass ~= LibStub("LibGlass-1.0"), "Glass is our own instance, not the library")
 
--- The dev-build notice: a deployed dev copy on another build says so once at login.
+-- No build notice (#64; root CLAUDE.md: no addon announces the build it was
+-- checked on): a dev copy on another build logs in quietly.
+WoW.chat = {}
 WoW.build, WoW.version = "70400", "dev"
 loadAddon()
-check(table.concat(WoW.chat, "\n"):find("differs from the one this addon was measured on", 1, true), "dev copy warns")
-WoW.build, WoW.version = "70400", "v0.1.0"
-loadAddon()
-check(not table.concat(WoW.chat, "\n"):find("differs", 1, true), "a release keeps quiet")
-WoW.build = "70374"
+check(not table.concat(WoW.chat, "\n"):find("build", 1, true), "a dev copy on another build says nothing about it")
+WoW.build, WoW.version = "70374", "v0.1.0"
 
 done("test_toc")

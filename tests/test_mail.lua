@@ -33,11 +33,11 @@ eq(disc._shown, true, "new mail: the disc shows")
 -- Blizzard's tooltip: the plain header until the names arrive...
 disc._scripts.OnEnter(disc)
 eq(GameTooltip._owner, disc, "the tooltip is the disc's")
-eq(GameTooltip._text, "You have unread mail", "no senders yet: the plain header")
+eq(GameTooltip._lines[1], "You have unread mail", "no senders yet: the plain header")
 -- ...then, still hovered, it's redrawn with them.
 WoW.senders = { "Thrall", "Jaina" }
 WoW.fire("UPDATE_PENDING_MAIL")
-eq(GameTooltip._text, "Unread mail from:\nThrall\nJaina", "the latest senders, redrawn")
+eq(GameTooltip._lines[1], "Unread mail from:\nThrall\nJaina", "the latest senders, redrawn")
 disc._scripts.OnLeave(disc)
 
 -- A secret name never reaches Blizzard's concatenation.
@@ -45,17 +45,17 @@ local secret = "Thrall (secret)"   -- a secret is a string the addon may not rea
 issecretvalue = function(v) return v == secret end
 WoW.senders = { secret, "Jaina" }
 disc._scripts.OnEnter(disc)
-eq(GameTooltip._text, "Unread mail from:\nJaina", "a secret sender is left out")
+eq(GameTooltip._lines[1], "Unread mail from:\nJaina", "a secret sender is left out")
 WoW.senders = { secret }
 disc._scripts.OnEnter(disc)
-eq(GameTooltip._text, "You have unread mail", "only secrets: the plain header")
+eq(GameTooltip._lines[1], "You have unread mail", "only secrets: the plain header")
 issecretvalue = function() return false end
 disc._scripts.OnLeave(disc)
 
 -- Someone else's tooltip is left alone.
 GameTooltip:SetOwner(UIParent); GameTooltip:SetText("theirs")
 WoW.fire("UPDATE_PENDING_MAIL")
-eq(GameTooltip._text, "theirs", "another frame's tooltip: untouched")
+eq(GameTooltip._lines[1], "theirs", "another frame's tooltip: untouched")
 
 WoW.mail = false
 WoW.fire("UPDATE_PENDING_MAIL")

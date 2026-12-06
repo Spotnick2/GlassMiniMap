@@ -118,12 +118,20 @@ Lua 5.1 at `C:\Program Files (x86)\Lua\5.1\` (`lua.exe`, `luac.exe`). No build s
 pwsh tests\run.ps1                                                   # luac -p on the TOC files + probe, then every tests\test_*.lua on WowTestKit's pin (needs ..\LibGlass or $env:LIBGLASS)
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_boot.lua      # one test, from the repo root
 pwsh Tools\deploy.ps1 -Probe                                         # copy the addon (+ ForeverProbe, MinimapProbe) into AddOns
+pwsh Tools\deploy.ps1 -SiblingLibs                                   # ...with ..\LibGlass as it is, to try local library work
 python Tools\make_art.py                                             # regenerate Media\*.tga
 ```
 
-- Default AddOns path: `C:\Program Files (x86)\World of Warcraft\_classic_beta_\Interface\AddOns`.
-- In game: `/console scriptErrors 1`, then `/reload`. A new addon folder with new textures needs a
-  client restart.
+- Default AddOns path: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`.
+- **The deploy takes LibGlass at its `.pkgmeta` pin** (#72): `References\Tools\Use-LibAt.ps1 -Pin
+  -KeepSet -PassThru` makes a clean cached copy, never the sibling checkout on whatever branch it
+  is. `$env:LIBGLASS` set wins (`Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy` deploys a pull
+  request), a pin that can't be resolved deploys nothing, and `-SiblingLibs` takes `..\LibGlass`.
+- **The probe goes through ForeverProbe's `deploy.ps1 -Module`** (#71): the host, then
+  MinimapProbe after checking it, with `## X-FP-Commit` stamped in its TOC.
+- In game: `/reload` loads everything a deploy brings, a new addon folder, new textures and TOC
+  changes included (#63; `..\References\Docs\PORTING-TBC-TO-FOREVER.md` §5). Lua errors are in
+  Bugsy's `!Bugsy.lua` (root `CLAUDE.md`).
 - **Shell heredocs here collapse `\\` to `\`**: write files that contain Lua backslash escapes or
   Windows paths with the Write/Edit tools.
 
@@ -163,6 +171,10 @@ client's data: that's the probe's procedures and the in-game checklist.
   An alpha tag (`vX.Y.Z-alpha1`) is a pre-release on GitHub and alpha on CurseForge and Wago, and
   falls back to the `## vX.Y.Z` section, then `## Unreleased`. A failed target is published
   again from Actions > Package check > Run workflow (from `main`: `tag`, `publish`).
+- **A release tag (`vX.Y.Z`, not an alpha or beta) updates `README.md` and `README.curseforge.md`**
+  in its prep PR, so both describe that release: its new features, commands, options and limits,
+  and nothing it no longer does. Say in the PR that `README.curseforge.md` changed, since the owner
+  pastes it into CurseForge and Wago (`RELEASING.md` §3, #52).
 
 ## Conventions
 
