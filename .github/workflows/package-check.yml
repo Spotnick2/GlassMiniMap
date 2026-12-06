@@ -195,6 +195,13 @@ jobs:
   # A GitHub Release for every tag: the zip `check` built and checked,
   # release.json, and the tag's CHANGELOG.md section as the notes. The only job
   # allowed to write to the repository.
+  # One publisher per tag at a time: the tag's push and a manual retry, or two
+  # retries, share the group (the same key as TAG below). Two at once could
+  # both see a draft, and the second's --clobber would then delete a
+  # release.json the first had just published (Codex, #57). The one running
+  # always finishes. GitHub keeps one waiting job per group: it starts after
+  # the running one and finds the release done, and a newer run for the tag
+  # cancels it and waits in its place.
   release:
     needs: check
     if: >-
@@ -300,6 +307,11 @@ jobs:
           sys.exit(0 if same else 1)
           PY
           }
+          # Every lookup a decision reads is a standalone assignment, which
+          # fails the job under `bash -e` when gh fails. Inside an `if`, a `[ ]`
+          # or a pipe, a failed lookup would read as "no such asset" or "not a
+          # draft" and the run would act on it (Codex, GlassMiniMap #73; #139).
+          # Not a function called from a condition either: bash ignores -e there.
           asset=""
           if gh release view "$TAG" "${repo[@]}" > /dev/null 2>&1; then
             echo "$TAG already has a release: completing it"
@@ -307,12 +319,13 @@ jobs:
             # state. It still holds its name, and gh refuses to upload over a
             # name that exists, so a retry deletes every unfinished asset
             # first, the zip's or release.json's. Finished assets are kept.
-            gh release view "$TAG" "${repo[@]}" --json assets \
-              --jq '.assets[] | select(.state != "uploaded") | .apiUrl' |
-              while read -r url; do
-                echo "deleting an unfinished asset: $url"
-                gh api -X DELETE "${url#https://api.github.com/}"
-              done
+            unfinished=$(gh release view "$TAG" "${repo[@]}" --json assets \
+              --jq '.assets[] | select(.state != "uploaded") | .apiUrl')
+            while read -r url; do
+              [ -n "$url" ] || continue
+              echo "deleting an unfinished asset: $url"
+              gh api -X DELETE "${url#https://api.github.com/}"
+            done <<< "$unfinished"
             # A zip already there is kept only if it is the package `check`
             # built and checked: an earlier run's, or one uploaded by hand
             # that matches. Another one is replaced on a draft, and stops the
@@ -326,10 +339,11 @@ jobs:
             fi
             if [ -n "$stored" ]; then
               gh release download "$TAG" "${repo[@]}" -p "$stored" -O gh/stored.zip --clobber
+              draft=$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)
               if same_zip gh/stored.zip "$ZIP"; then
                 echo "keeping $stored: it is the package check built"
                 asset="$stored"
-              elif [ "$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)" = true ]; then
+              elif [ "$draft" = true ]; then
                 echo "replacing the draft's $stored: not the package check built"
                 gh release delete-asset "$TAG" "$stored" "${repo[@]}" --yes
               else
@@ -354,9 +368,11 @@ jobs:
           echo "the zip is stored as $asset"
           jq -c --arg f "$asset" '.releases[0].filename = $f' out/release.json > gh/release.json
           cat gh/release.json
-          if gh release view "$TAG" "${repo[@]}" --json assets \
-               --jq '.assets[] | select(.state == "uploaded") | .name' | grep -qx 'release\.json'; then
+          uploaded=$(gh release view "$TAG" "${repo[@]}" --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name')
+          if grep -qx 'release\.json' <<< "$uploaded"; then
             gh release download "$TAG" "${repo[@]}" -p release.json -O gh/stored.json --clobber
+            draft=$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)
             # The whole file, slurped: one JSON document equal to this run's.
             # Without -s, jq -e answers for the last document only, so a file
             # holding two (a repair that appended one) would pass, and WowUp
@@ -367,7 +383,7 @@ jobs:
             if node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' gh/stored.json 2> /dev/null &&
                jq -es --slurpfile want gh/release.json 'length == 1 and . == $want' gh/stored.json > /dev/null; then
               echo "keeping the release.json an earlier run uploaded: it is this one"
-            elif [ "$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)" = true ]; then
+            elif [ "$draft" = true ]; then
               echo "replacing the draft's release.json"
               gh release upload "$TAG" gh/release.json "${repo[@]}" --clobber
             else
