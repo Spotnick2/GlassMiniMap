@@ -7,15 +7,28 @@
     The glass material is the embedded LibGlass-1.0. The packager fetches it
     into Libs\LibGlass-1.0 (.pkgmeta externals); for a dev copy this script
     hands that job to the LibGlass checkout's own deploy.ps1, which checks the
-    checkout, copies only the shipped files and prints its commit. The checkout
-    is $env:LIBGLASS, else ..\LibGlass. (GlassChat's deploy, trimmed.)
+    checkout, copies only the shipped files and prints its commit. (GlassChat's
+    deploy, trimmed.)
 
-    MinimapProbe is a ForeverProbe module, so -Probe and -ProbeOnly deploy the
-    ForeverProbe checkout first ($env:FOREVERPROBE, else ..\ForeverProbe), with
-    its own deploy.ps1, and stop if it refuses.
+    Which checkout (#72): LibGlass at its .pkgmeta pin, what the release ships.
+    The shared Use-LibAt.ps1 -Pin -KeepSet -PassThru makes a clean cached copy
+    at the pin (References\Tools; wow-dev-tools#79, #131), prints its commit,
+    returns the path and sets nothing in the session. $env:LIBGLASS, when set,
+    wins, so Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys that pull
+    request. If the pin can't be resolved (no network for a pin not cached
+    yet), nothing is deployed. -SiblingLibs skips the pin, to try local library
+    work: LibGlass is then $env:LIBGLASS, else ..\LibGlass, on whatever branch
+    it is.
+
+    MinimapProbe is a ForeverProbe module, so -Probe and -ProbeOnly deploy it
+    with ForeverProbe's own deploy.ps1 -Module (#71), from its checkout
+    ($env:FOREVERPROBE, else ..\ForeverProbe): the host, then the module, after
+    checking it (its TOC's files, luac -p, the ForeverProbe dependency). The
+    module's TOC gets ## X-FP-Commit. If it refuses, nothing is copied.
 
     Usage:
         pwsh Tools/deploy.ps1               # GlassMiniMap
+        pwsh Tools/deploy.ps1 -SiblingLibs  # ...with ..\LibGlass as it is
         pwsh Tools/deploy.ps1 -Probe        # ...and MinimapProbe
         pwsh Tools/deploy.ps1 -ProbeOnly    # just MinimapProbe
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
@@ -24,7 +37,8 @@
 param(
     [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
     [switch]$Probe,
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [switch]$SiblingLibs
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,7 +46,35 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path $AddOnsPath)) { Write-Error "AddOns path not found: $AddOnsPath"; exit 1 }
 
 . (Join-Path $PSScriptRoot "LibGlassPin.ps1")
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+# LibGlass at its .pkgmeta pin (#72), before any library path is read. Use-LibAt.ps1
+# -PassThru returns the path (a variable already set is kept and returned as it
+# is) and sets nothing, so the caller's session is untouched. If it doesn't
+# return LibGlass, the deploy stops here, never falling back to the sibling
+# silently (GlassPanel#199). Only -SiblingLibs reads the sibling checkout, and
+# -ProbeOnly deploys no library.
+$LibGlass = $null
+if ($ProbeOnly) {
+    # The probe needs no library.
+} elseif ($SiblingLibs) {
+    $LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+} else {
+    $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
+    Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for the sibling checkout):" -ForegroundColor Cyan
+    $libs = $null
+    try {
+        $global:LASTEXITCODE = 0
+        $libs = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru |
+            Where-Object { $_ -is [Collections.IDictionary] } | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { $libs = $null }
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+    }
+    if (-not ($libs -and $libs["LIBGLASS"])) {
+        Write-Error "LibGlass's pin could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys the sibling checkout)"
+        exit 1
+    }
+    $LibGlass = $libs["LIBGLASS"]
+}
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
 
 function Deploy-Addon {
@@ -86,20 +128,17 @@ function Deploy-Probe {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (clone github.com/Spotnick2/ForeverProbe there, or set `$env:FOREVERPROBE)"
         exit 1
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath
-    if ($LASTEXITCODE -ne 0) { Write-Error "ForeverProbe deploy refused; MinimapProbe was not touched"; exit 1 }
-    $dest = Join-Path $AddOnsPath "MinimapProbe"
-    Write-Host "Deploying MinimapProbe -> $dest" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tools\MinimapProbe") -File | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dest $_.Name) -Force
-        Write-Host "  $($_.Name)"
-    }
+    # ForeverProbe's deploy.ps1 -Module (#71): the host, then the module, after
+    # checking it. It copies only what the module's TOC lists and removes the
+    # rest there; a refusal copies nothing, the host included.
+    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\MinimapProbe")
+    if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused; ForeverProbe and MinimapProbe were not touched"; exit 1 }
 }
 
 if (-not $ProbeOnly) { Deploy-Addon }
 if ($Probe -or $ProbeOnly) { Deploy-Probe }
 
+# /reload loads everything a deploy brings, a new addon folder, new textures
+# and TOC changes included (#63; the porting guide's section 5).
 Write-Host ""
-Write-Host "First deploy (a brand-new addon folder with new textures): restart the client. Afterwards /reload is enough unless a texture changed." -ForegroundColor Yellow
-Write-Host "In game:  /console scriptErrors 1   then   /gmm help   (probe: /fp mm, procedures: /fp steps)" -ForegroundColor Green
+Write-Host "In game:  /reload   then   /gmm help   (probe: /fp mm, procedures: /fp steps)" -ForegroundColor Green

@@ -35,10 +35,10 @@ eq(anchoredTo(zone, "BOTTOMRIGHT"), envelope, "the zone name gives it room")
 eq(anchoredTo(envelope, "RIGHT"), calendar, "the envelope left of the calendar")
 envelope._scripts.OnEnter(envelope)
 eq(GameTooltip._owner, envelope, "hovered: Blizzard's tooltip on the envelope")
-check((GameTooltip._text or ""):find("Thrall"), "...the sender")
+check(((GameTooltip._lines or {})[1] or ""):find("Thrall"), "...the sender")
 WoW.senders = { "Thrall", "Jaina" }
 WoW.fire("UPDATE_PENDING_MAIL")
-check((GameTooltip._text or ""):find("Jaina"), "...redrawn when the names come")
+check(((GameTooltip._lines or {})[1] or ""):find("Jaina"), "...redrawn when the names come")
 -- The mail read while hovered: the envelope goes, and its tooltip with it.
 WoW.mail = false
 WoW.fire("UPDATE_PENDING_MAIL")

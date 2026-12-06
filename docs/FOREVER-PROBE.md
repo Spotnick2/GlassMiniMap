@@ -1,7 +1,8 @@
 # Forever probe: Glass MiniMap
 
 What has to be measured on the live client before v0.1.0 ships, and what was found. Deploy with
-`pwsh Tools\deploy.ps1 -Probe` (it deploys `..\ForeverProbe` first), `/reload`, then run `/fp mm`
+`pwsh Tools\deploy.ps1 -Probe` (ForeverProbe's `deploy.ps1 -Module`: `..\ForeverProbe` first, then
+the module, its TOC stamped with `## X-FP-Commit`), `/reload`, then run `/fp mm`
 and the procedures below. Record the build each result was measured on.
 
 ## Probe questions (`/fp mm`)
@@ -126,8 +127,7 @@ The development preview window has been replaced by these shipping settings.
 - Intensity and speed use the sliders' five-percent steps for commands and saved
   settings too; for example, speed 33 is normalized and reported as 35%.
 
-Textures changed during development: restart the client after deployment.
-Subsequent Lua-only updates need `/reload`. Commands remain available through
+After a deployment, `/reload` loads changed textures and Lua alike (#63). Commands remain available through
 `/gmm help`, including `/gmm runes status` for playback diagnostics.
 
 ### Visual evidence and remaining live checks
