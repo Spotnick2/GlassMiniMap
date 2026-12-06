@@ -85,7 +85,7 @@ Not seen yet: a long zone name beside the envelope, the switch to "On the ring" 
       left and right clicks reach both kinds; an addon removing its compartment entry.
 - [ ] **Taint pass:** open Edit Mode, move and scale the minimap, toggle rotation, close Edit
       Mode; then action bars and macros in combat. No "blocked/forbidden action" errors
-      (BugSack / scriptErrors), and `/gmm failures` empty.
+      (Bugsy, `!Bugsy.lua`), and `/gmm failures` empty.
 - [ ] With Glass MiniMap Bar 1.1: the bar opens from the bottom-left disc (hover and click), its own
       minimap button stays hidden, the disc shows the last button used, the bar follows each theme;
       `/reload` and Edit Mode keep it so. Without it: no disc, Blizzard's AddOns button untouched.
