@@ -339,17 +339,22 @@ jobs:
             fi
             if [ -n "$stored" ]; then
               gh release download "$TAG" "${repo[@]}" -p "$stored" -O gh/stored.zip --clobber
-              draft=$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)
               if same_zip gh/stored.zip "$ZIP"; then
                 echo "keeping $stored: it is the package check built"
                 asset="$stored"
-              elif [ "$draft" = true ]; then
-                echo "replacing the draft's $stored: not the package check built"
-                gh release delete-asset "$TAG" "$stored" "${repo[@]}" --yes
               else
-                echo "$TAG is published with $stored, which is not the package check built."
-                echo "Not replaced. Repair by hand (delete the asset and run again), or delete the release and run again."
-                exit 1
+                # Looked up only on a mismatch, so a retry whose assets match
+                # needs no extra call (Codex on wow-dev-tools #140). A standalone
+                # assignment: a failed lookup stops the job.
+                draft=$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)
+                if [ "$draft" = true ]; then
+                  echo "replacing the draft's $stored: not the package check built"
+                  gh release delete-asset "$TAG" "$stored" "${repo[@]}" --yes
+                else
+                  echo "$TAG is published with $stored, which is not the package check built."
+                  echo "Not replaced. Repair by hand (delete the asset and run again), or delete the release and run again."
+                  exit 1
+                fi
               fi
             fi
             gh release edit "$TAG" "${repo[@]}" --title "$title" --notes-file out/notes.md --prerelease="$pre"
@@ -372,7 +377,6 @@ jobs:
             --jq '.assets[] | select(.state == "uploaded") | .name')
           if grep -qx 'release\.json' <<< "$uploaded"; then
             gh release download "$TAG" "${repo[@]}" -p release.json -O gh/stored.json --clobber
-            draft=$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)
             # The whole file, slurped: one JSON document equal to this run's.
             # Without -s, jq -e answers for the last document only, so a file
             # holding two (a repair that appended one) would pass, and WowUp
@@ -383,15 +387,18 @@ jobs:
             if node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' gh/stored.json 2> /dev/null &&
                jq -es --slurpfile want gh/release.json 'length == 1 and . == $want' gh/stored.json > /dev/null; then
               echo "keeping the release.json an earlier run uploaded: it is this one"
-            elif [ "$draft" = true ]; then
-              echo "replacing the draft's release.json"
-              gh release upload "$TAG" gh/release.json "${repo[@]}" --clobber
             else
-              echo "$TAG is published with another release.json:"
-              cat gh/stored.json
-              echo "Not replaced: a failed upload would leave the release without one."
-              echo "Repair by hand (delete the asset, upload gh/release.json), or delete the release and run again."
-              exit 1
+              draft=$(gh release view "$TAG" "${repo[@]}" --json isDraft --jq .isDraft)   # on a mismatch only, as above
+              if [ "$draft" = true ]; then
+                echo "replacing the draft's release.json"
+                gh release upload "$TAG" gh/release.json "${repo[@]}" --clobber
+              else
+                echo "$TAG is published with another release.json:"
+                cat gh/stored.json
+                echo "Not replaced: a failed upload would leave the release without one."
+                echo "Repair by hand (delete the asset, upload gh/release.json), or delete the release and run again."
+                exit 1
+              fi
             fi
           else
             gh release upload "$TAG" gh/release.json "${repo[@]}"
