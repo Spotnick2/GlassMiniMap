@@ -59,7 +59,15 @@ if ($ProbeOnly) {
     $LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
 } else {
     $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
-    Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for the sibling checkout):" -ForegroundColor Cyan
+    # A variable set wins over the pin (-KeepSet): say so, since it may be a
+    # sibling checkout on any branch (our review of #73). It may also be the pin
+    # itself (Use-LibAt.ps1 -Pin -Run sets it), so the line doesn't say which:
+    # the pin check after the deploy warns when it's off the pin.
+    if ($env:LIBGLASS) {
+        Write-Host "LibGlass kept from `$env:LIBGLASS = $env:LIBGLASS (a variable already set wins over the pin; unset it for the pin):" -ForegroundColor Yellow
+    } else {
+        Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for the sibling checkout):" -ForegroundColor Cyan
+    }
     $libs = $null
     try {
         $global:LASTEXITCODE = 0

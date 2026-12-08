@@ -904,11 +904,13 @@ Probe:Steps("extras", {
     { text = "Now move the mouse off the minimap and wait.", wait = zoomedOut, timeout = 15 },
     { text = "Optional: zoom in, walk into a building and back out, then press Done (Skip if none is near). Each zoom event is logged.",
       button = "Done", run = function() return seen.zooms end },
-    { text = "Type /console scriptErrors 1. Open Edit Mode, move and scale the minimap, close Edit Mode, then press Check.",
+    { text = "Open Edit Mode, move and scale the minimap, close Edit Mode, then press Check.",
       button = "Check", run = function() end, check = failuresCheck },
     { text = "Fight something, moving the mouse on and off the minimap during the fight. The step ends when the fight does.",
       event = "PLAYER_REGEN_ENABLED", check = combatFaderCheck },
-    { text = "Did a Lua error, or a blocked or forbidden action message, appear at any point? (Yes is a problem.)", ask = true },
+    -- Bugsy hides Blizzard's blocked-action popups and alerts only for a new
+    -- problem, so the question is its list, not a message (Codex on #74).
+    { text = "Open /bugsy and look at This session: does it list a Lua error, or a blocked or forbidden action, from this run? (Yes is a problem.)", ask = true },
     { text = "Put your tint, zoom and settings back.", button = "Restore", run = restore },
 })
 
@@ -934,7 +936,9 @@ Probe:Steps("checklist", {
       ask = true },
     { text = "Taint pass: Edit Mode, move, scale and rotate the minimap, close; then fight using your action bars and a macro. The step ends when the fight does.",
       event = "PLAYER_REGEN_ENABLED", check = failuresCheck },
-    { text = "Did a Lua error, or a blocked or forbidden action message, appear at any point? (Yes is a problem.)", ask = true },
+    -- Bugsy hides Blizzard's blocked-action popups and alerts only for a new
+    -- problem, so the question is its list, not a message (Codex on #74).
+    { text = "Open /bugsy and look at This session: does it list a Lua error, or a blocked or forbidden action, from this run? (Yes is a problem.)", ask = true },
     { text = "Put your tint, zoom and settings back.", button = "Restore", run = restore },
 })
 
@@ -973,7 +977,8 @@ Probe:Steps("suite", {
     { text = "Did the ring, the pills, the discs and the north tab (and the drawer's bar) repaint at each change, with no lag?", ask = true },
     { text = "Start a fight (a training dummy), and while in combat type /glassui look tint smoked. After the fight, press Check.",
       button = "Check", run = function() end, check = tintCheck("smoked"), screenshot = "suite: after combat" },
-    { text = "Did the minimap repaint during the fight, with no error or blocked action (scriptErrors, BugSack)?", ask = true },
+    { text = "Did the minimap repaint during the fight?", ask = true },
+    { text = "Open /bugsy and look at This session: does it list a Lua error, or a blocked or forbidden action, from the fight? (Yes is a problem.)", ask = true },
     { text = "Put Glass MiniMap's tint and zoom back. Put Glass UI's tint back yourself (/glassui look tint ...).",
       button = "Restore", run = restore },
 })
