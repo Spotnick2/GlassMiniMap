@@ -687,7 +687,8 @@ ui.SetTint("smoked")
 WoW.combat = false
 S.Run(); settle()
 eq(result("suite", 10).check, "PASS", "after combat: the suite's smoked")
-S.Answer(true)
+S.Answer(true)    -- it repainted during the fight
+S.Answer(false)   -- and Bugsy's This session lists nothing from it
 S.Run()
 eq(GlassMiniMapDB.look.tint, "class", "suite: our own tint untouched")
 eq(record("suite").status, "done", "suite: done")
